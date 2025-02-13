@@ -149,7 +149,7 @@ CREATE INDEX idx_theme_dataset ON dataset_theme (theme, dataset_id);
 <img width="496" src="https://github.com/user-attachments/assets/90ba1f7e-05b0-4d44-835a-b47859ac4b27" />
 
 서브쿼리를 사용한 1,2번은 0.2초로 많이 개선되었습니다.    
-하지만 join문은 2초로 아쉬운 개선을 보여주었습니다.   
+하지만 join문은 5초로 크게 개선 되지 못하였습니다.      
 
 커버링 인덱싱을 하기전에는 큰 흐름의 차이가 없다고 판단하였는데, 어떤 차이가 있는지 확인해 보겠습니다.    
 
