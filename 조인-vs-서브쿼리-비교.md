@@ -1,11 +1,14 @@
 # 테이블 구조
 현재 테이블에 대해 대략적인 구조는 다음과 같습니다.    
 
-<img width="200" src="https://github.com/user-attachments/assets/8b4f00c3-b313-4bbd-bdea-dd7368905ebd" />
+<img width="250" src="https://github.com/user-attachments/assets/e01b862b-656c-43c3-894f-9e27eb83f8b2" />
 
 # 목표
 목표는 특정 theme인 dataset을 가지고 오는 것 입니다.    
-일반적으로 다른 테이블에 대한 정보를 이용하여 조회를 할때는 inner join 이나 서브쿼리(exists,in)을 이용할 수 있는데, 각각 어떤 차이가 있는지 비교해 보았습니다.   
+일반적으로 다른 테이블에 대한 정보를 이용하여 조회를 할때는 inner join 이나 서브쿼리(exists,in)을
+ 이용할 수 있는데, 각각 어떤 차이가 있는지 비교해 보았습니다.
+
+> 현재는 created_date에 대해서만 index는 적용되어 있습니다.  
 
 # 쿼리 비교
 
@@ -153,8 +156,31 @@ CREATE INDEX idx_theme_dataset ON dataset_theme (theme, dataset_id);
 
 커버링 인덱싱을 하기전에는 큰 흐름의 차이가 없다고 판단하였는데, 어떤 차이가 있는지 확인해 보겠습니다.    
 
-### join문은 비교적 덜 개선된 이유
+## join 문은 비교적 덜 개선된 이유
 
+### 서브쿼리
+```
+-> Limit: 10 row(s)  (cost=522492 rows=10) (actual time=463..464 rows=10 loops=1)
+    -> Nested loop inner join  (cost=522492 rows=4.23e+6) (actual time=463..464 rows=10 loops=1)
+        -> Index scan on d using idx_dataset_created_date (reverse)  (cost=0.066 rows=10) (actual time=1.69..2.52 rows=43 loops=1)
+        -> Single-row index lookup on <subquery2> using <auto_distinct_key> (dataset_id = d.dataset_id)  (cost=140854..140854 rows=1) (actual time=10.7..10.7 rows=0.233 loops=43)
+            -> Materialize with deduplication  (cost=140853..140853 rows=423324) (actual time=461..461 rows=204802 loops=1)
+                -> Filter: (dt.dataset_id is not null)  (cost=43313 rows=423324) (actual time=1.5..183 rows=204802 loops=1)
+                    -> Filter: (dt.theme = '입학')  (cost=43313 rows=423324) (actual time=1.5..171 rows=204802 loops=1)
+                        -> Covering index lookup on dt using idx_theme_dataset (theme = '입학')  (cost=43313 rows=423324) (actual time=1.5..141 rows=204802 loops=1)
 
+```
+### join 문
+```
+-> Limit: 10 row(s)  (actual time=5856..5856 rows=10 loops=1)
+    -> Sort: d.created_date DESC, limit input to 10 row(s) per chunk  (actual time=5856..5856 rows=10 loops=1)
+        -> Table scan on <temporary>  (cost=464333..469627 rows=423324) (actual time=5364..5742 rows=204802 loops=1)
+            -> Temporary table with deduplication  (cost=464333..464333 rows=423324) (actual time=5364..5364 rows=204802 loops=1)
+                -> Nested loop inner join  (cost=366793 rows=423324) (actual time=1.18..2571 rows=204802 loops=1)
+                    -> Filter: ((dt.theme = '입학') and (dt.dataset_id is not null))  (cost=43313 rows=423324) (actual time=1.02..374 rows=204802 loops=1)
+                        -> Covering index lookup on dt using idx_theme_dataset (theme = '입학')  (cost=43313 rows=423324) (actual time=1.01..196 rows=204802 loops=1)
+                    -> Single-row index lookup on d using PRIMARY (dataset_id = dt.dataset_id)  (cost=0.664 rows=1) (actual time=0.00988..0.0103 rows=1 loops=204802)
+
+```
 
 [클러스터드 인덱스 & 논 클러스터드 인덱스](https://www.tpointtech.com/mysql-clustered-vs-non-clustered-index)
