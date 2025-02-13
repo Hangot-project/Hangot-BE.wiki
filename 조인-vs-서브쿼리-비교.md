@@ -141,8 +141,20 @@ CREATE INDEX idx_theme_dataset ON dataset_theme (theme, dataset_id);
 
 특정 theme에 대한 dataset_id를 조회해야 하므로, 인덱스의 첫 번째 컬럼으로 theme을 배치합니다.    
 
-### 적용 결과
+## 적용 결과
+
+인덱싱을 적용하고 똑같이 쿼리를 실행해보았습니다.    
+차례대로 in,exists,join 입니다.   
 
 <img width="496" src="https://github.com/user-attachments/assets/90ba1f7e-05b0-4d44-835a-b47859ac4b27" />
+
+서브쿼리를 사용한 1,2번은 0.2초로 많이 개선되었습니다.    
+하지만 join문은 2초로 아쉬운 개선을 보여주었습니다.   
+
+커버링 인덱싱을 하기전에는 큰 흐름의 차이가 없다고 판단하였는데, 어떤 차이가 있는지 확인해 보겠습니다.    
+
+### join문은 비교적 덜 개선된 이유
+
+
 
 [클러스터드 인덱스 & 논 클러스터드 인덱스](https://www.tpointtech.com/mysql-clustered-vs-non-clustered-index)
