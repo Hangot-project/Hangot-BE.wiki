@@ -1,15 +1,16 @@
-## 테이블 구조
+# 테이블 구조
 현재 테이블에 대해 대략적인 구조는 다음과 같습니다.    
 
 <img width="200" src="https://github.com/user-attachments/assets/8b4f00c3-b313-4bbd-bdea-dd7368905ebd" />
 
-## 목표
+# 목표
 목표는 특정 theme인 dataset을 가지고 오는 것 입니다.    
 일반적으로 다른 테이블에 대한 정보를 이용하여 조회를 할때는 inner join 이나 서브쿼리(exists,in)을 이용할 수 있는데, 각각 어떤 차이가 있는지 비교해 보았습니다.   
 
-## 쿼리 비교
+# 쿼리 비교
 
-### IN
+## IN
+### 특징과 실행할 쿼리
 IN 연산자는 서브쿼리에 대한 결과 컬럼이 메인 쿼리에 존재하는지를 판별합니다.   
 다음과 같은 쿼리로 실행될 수 있습니다.         
 ```sql
@@ -23,6 +24,7 @@ WHERE d.dataset_id IN (
 ```
 IN 연산자는 서브 쿼리에 대한 결과값을 통해 메인쿼리를 실행하는 것이기 때문에 서브 쿼리의 값이 크면 성능이 좋지 않을 수 있습니다.
 
+### 실행 순서
 실행 순서는 다음과 같습니다.
 ```
 -> Limit: 10 row(s)  (actual time=7250..7250 rows=10 loops=1)
@@ -38,74 +40,109 @@ IN 연산자는 서브 쿼리에 대한 결과값을 통해 메인쿼리를 실�
                 -> Single-row index lookup on d using PRIMARY (dataset_id = `<subquery2>`.dataset_id)  (cost=102636 rows=1) (actual time=0.0225..0.0225 rows=1 loops=204802)
 
 ```
-1. dataset_theme 에서 theme = '입학' 인 행의 dataset_id 인 임시 테이블 생성
+1. dataset_theme 에서 theme = '입학' 인 행의 dataset_id 인 임시 테이블 생성 & dataset_id 중복 행 제거
 2. dataset 테이블에서 해당 dataset_id 행 조회
 3. created_date에 따라 내림차순 정렬
 4. limit으로 상위 10개 값 반환
 
 1번 과정은 theme를 indexing을 하면 최적화를 진행할 수 있습니다.       
-하지만 1번 과정에 대하여 결과값이 너무 많아 2번 과정에서 204802번을 단일 조회 하는 지연이 발생합니다.    
+하지만 1번 과정에 대하여 결과값이 너무 많아 2번 과정에서 204802번을 단일 조회 하는 지연이 발생합니다.     
 
 ### EXISTS
 
+### 특징과 실행할 쿼리
 EXISTS 연산자는 메인쿼리에 대해서 서브쿼리가 존재하는지 확인합니다.    
 다음과 같은 쿼리로 실행될 수 있습니다.         
 ```sql
 SELECT d.*
 FROM dataset d
-WHERE d.dataset_id IN (
-    SELECT dt.dataset_id
+WHERE EXISTS (
+    SELECT 1
     FROM dataset_theme as dt
-    WHERE dt.theme = '입학'
+    WHERE dt.theme = '입학' and d.id = dt.dataset_id
 ) order by d.created_date desc limit 10;
 ```
-IN 연산자는 서브 쿼리에 대한 결과값을 통해 메인쿼리를 실행하는 것이기 때문에 서브 쿼리의 값이 크면 성능이 좋지 않을 수 있습니다.
+EXISTS 연산자는 메인쿼리에 대하여 서브 쿼리 결과값이 존재하는지를 확인합니다.    
 
-실행 순서는 다음과 같습니다.
+### 실행 순서
+실제 실행 순서는 다음과 같습니다.
 ```
--> Limit: 10 row(s)  (actual time=7250..7250 rows=10 loops=1)
-    -> Sort: d.created_date DESC, limit input to 10 row(s) per chunk  (actual time=7250..7250 rows=10 loops=1)
-        -> Stream results  (cost=159004 rows=187894) (actual time=2250..7219 rows=204802 loops=1)
-            -> Nested loop inner join  (cost=159004 rows=187894) (actual time=2250..6922 rows=204802 loops=1)
-                -> Filter: (`<subquery2>`.dataset_id is not null)  (cost=37579 rows=187894) (actual time=2250..2286 rows=204802 loops=1)
-                    -> Table scan on <subquery2>  (cost=216069..218421 rows=187894) (actual time=2250..2274 rows=204802 loops=1)
-                        -> Materialize with deduplication  (cost=216069..216069 rows=187894) (actual time=2250..2250 rows=204802 loops=1)
-                            -> Filter: (dt.dataset_id is not null)  (cost=172776 rows=187894) (actual time=3.36..1956 rows=204802 loops=1)
-                                -> Filter: (dt.theme = '입학')  (cost=172776 rows=187894) (actual time=3.36..1943 rows=204802 loops=1)
-                                    -> Table scan on dt  (cost=172776 rows=1.69e+6) (actual time=3.36..1405 rows=1.84e+6 loops=1)
-                -> Single-row index lookup on d using PRIMARY (dataset_id = `<subquery2>`.dataset_id)  (cost=102636 rows=1) (actual time=0.0225..0.0225 rows=1 loops=204802)
-
+-> Limit: 10 row(s)  (actual time=8027..8027 rows=10 loops=1)
+    -> Sort: d.created_date DESC, limit input to 10 row(s) per chunk  (actual time=8027..8027 rows=10 loops=1)
+        -> Stream results  (cost=217775 rows=204487) (actual time=2026..7990 rows=204802 loops=1)
+            -> Nested loop inner join  (cost=217775 rows=204487) (actual time=2026..7669 rows=204802 loops=1)
+                -> Filter: (`<subquery2>`.dataset_id is not null)  (cost=40897 rows=204487) (actual time=2026..2070 rows=204802 loops=1)
+                    -> Table scan on <subquery2>  (cost=232487..235045 rows=204487) (actual time=2026..2054 rows=204802 loops=1)
+                        -> Materialize with deduplication  (cost=232487..232487 rows=204487) (actual time=2026..2026 rows=204802 loops=1)
+                            -> Filter: (dt.dataset_id is not null)  (cost=185370 rows=204487) (actual time=2.55..1665 rows=204802 loops=1)
+                                -> Filter: (dt.theme = '입학')  (cost=185370 rows=204487) (actual time=2.55..1652 rows=204802 loops=1)
+                                    -> Table scan on dt  (cost=185370 rows=1.84e+6) (actual time=2.54..973 rows=1.84e+6 loops=1)
+                -> Single-row index lookup on d using PRIMARY (dataset_id = `<subquery2>`.dataset_id)  (cost=156429 rows=1) (actual time=0.0272..0.0272 rows=1 loops=204802)
 ```
-1. dataset_theme 에서 theme = '입학' 인 행의 dataset_id 인 임시 테이블 생성
-2. dataset 테이블에서 해당 dataset_id 행 조회
-3. created_date에 따라 내림차순 정렬
-4. limit으로 상위 10개 값 반환
-
-1번 과정은 theme를 indexing을 하면 최적화를 진행할 수 있습니다.       
-하지만 1번 과정에 대하여 결과값이 너무 많아 2번 과정에서 204802번을 단일 조회 하는 곳에 부하가 생깁니다.    
-
+메인 쿼리가 먼저 실행될거라는 예상과 다르게 IN 연산자와 똑같이 서브 쿼리가 먼저 실행되고 똑같은 순서대로 진행이 되었습니다.    
+이는 mysql 옵티마이저가 판단하여 실행 한 것인데 옵티마이저는 `테이블 통계 정보`에 따라 테이블크기,index,카디널리티등의 정보를 기반으로 실행 순서를 최적화합니다.    
+현재 dataset_theme 테이블의 행의 개수가 더 많으므로 옵티마이저가 서브쿼리를 먼저 실행시켰다고 판단할 수 있습니다.      
 
 ### INNER JOIN
 
+### 특징과 실행할 쿼리
+INNER JOIN은 테이블을 합쳐서 조회합니다.   
+dataset 과 dataset_theme 테이블은 1:N관계이므로 join을 하게되면 여러 dataset이 나올 수 있기때문에 따로 DISTINCT를 추가해야합니다.    
+주제에 대한 조건은 다음과 같은 쿼리가 실행됩니다.    
 
-주제에 대한 조건은 다음과 같은 쿼리가 실행됩니다.
 ```sql
-SELECT d.*
+SELECT DISTINCT d.*
 FROM dataset d
-WHERE EXISTS (
-    SELECT 1 
-    FROM dataset_theme as dt
-    WHERE dt.theme = '입학' AND dt.dataset_id = d.dataset_id
-)
+join dataset_theme dt on dt.dataset_id = d.dataset_id
+WHERE dt.theme = '입학'
 ORDER BY d.created_date DESC
 LIMIT 10;
 ```
-<img width="460" src="https://github.com/user-attachments/assets/f4d46da0-6912-41a4-8c9a-2074fcc0a629" />
 
-6.9초정도의 실행시간이 소모되어 개선이 필요합니다.
+### 실행 순서
+실제 실행 순서는 다음과 같습니다.
+```
+-> Limit: 10 row(s)  (actual time=8645..8645 rows=10 loops=1)
+    -> Sort: d.created_date DESC, limit input to 10 row(s) per chunk  (actual time=8645..8645 rows=10 loops=1)
+        -> Table scan on <temporary>  (cost=392942..395501 rows=204487) (actual time=8338..8552 rows=204802 loops=1)
+            -> Temporary table with deduplication  (cost=392942..392942 rows=204487) (actual time=8338..8338 rows=204802 loops=1)
+                -> Nested loop inner join  (cost=345826 rows=204487) (actual time=2.23..7283 rows=204802 loops=1)
+                    -> Filter: ((dt.theme = '입학') and (dt.dataset_id is not null))  (cost=187797 rows=204487) (actual time=2.21..622 rows=204802 loops=1)
+                        -> Table scan on dt  (cost=187797 rows=1.84e+6) (actual time=2.2..482 rows=1.84e+6 loops=1)
+                    -> Single-row index lookup on d using PRIMARY (dataset_id = dt.dataset_id)  (cost=0.673 rows=1) (actual time=0.0324..0.0324 rows=1 loops=204802)
+```
+1. dataset_theme 에서 theme = '입학' 인 행 필터링
+2. dataset 테이블에서 해당 dataset_id 행 조회
+3. 임시테이블을 생성하여 중복 제거
+4. created_date에 따라 내림차순 정렬
+5. limit으로 상위 10개 값 반환      
 
-우선 주제에 대한 정보는 `dataset_theme` 테이블이라는 별도의 테이블에 존재합니다.    
-또한 dataset:dataset_theme는 1:N 관계 즉, 한 데이터셋은 여러 주제를 가지고 있을 수 있습니다.    
-   
-다른 테이블에 대한 정보를 참고하여 조건을 걸때는 `join`이나`subquery`를 이용할 수 있는데 
+# 중간 점검
 
+현재 테이블 구조상 3가지 방법 모두 전체적인 흐름 및 실행시간도 모두 약 8초정도에 근접한 결과가 나와 최적화가 필요합니다.      
+
+data_theme에서 해당 theme를 찾는것이 오래걸리는게 첫번째 문제인데 이는 indexing을 활용할 수 있습니다.    
+
+하지만 단일 indexing을 수행하게 되면 다음과 같은 흐름으로 진행됩니다.   
+1. 논 클러스터드 인덱스에서 theme에 대한 id 반환
+2. 클러스터드 인덱스에서 id를 통해 dataset_id 추출
+3. dataset_id를 통해 dataset 테이블에서 조회
+
+`커버링 인덱싱`를 이용하면 1,2 과정을 줄일 수 있습니다.    
+
+## 커버링 인덱싱
+
+커버링 인덱싱은 논 클러스터드 인덱스에서 원하는 값을 바로 조회하여 클러스터드 인덱스 까지 조회하지 않는 경우를 뜻 합니다.      
+현재 상황에서 dataset_theme 테이블 내에 필요한 값은 theme랑 dataset_id 이기때문에 두 값을 복합 인덱싱 하면 됩니다.    
+
+```sql
+CREATE INDEX idx_theme_dataset ON dataset_theme (theme, dataset_id);
+```
+
+특정 theme에 대한 dataset_id를 조회해야 하므로, 인덱스의 첫 번째 컬럼으로 theme을 배치합니다.    
+
+### 적용 결과
+
+<img width="496" src="https://github.com/user-attachments/assets/90ba1f7e-05b0-4d44-835a-b47859ac4b27" />
+
+[클러스터드 인덱스 & 논 클러스터드 인덱스](https://www.tpointtech.com/mysql-clustered-vs-non-clustered-index)
