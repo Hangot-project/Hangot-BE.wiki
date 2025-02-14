@@ -158,6 +158,8 @@ CREATE INDEX idx_theme_dataset ON dataset_theme (theme, dataset_id);
 
 ## join 문은 비교적 덜 개선된 이유
 
+차이를 알아보기 위해 서브쿼리와 조인 상황에 대해서 실행계획을 확인해보았습니다.   
+
 ### 서브쿼리
 ```
 -> Limit: 10 row(s)  (cost=522492 rows=10) (actual time=463..464 rows=10 loops=1)
