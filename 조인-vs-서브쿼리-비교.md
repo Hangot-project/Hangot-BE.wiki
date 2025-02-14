@@ -183,6 +183,8 @@ CREATE INDEX idx_theme_dataset ON dataset_theme (theme, dataset_id);
                     -> Single-row index lookup on d using PRIMARY (dataset_id = dt.dataset_id)  (cost=0.664 rows=1) (actual time=0.00988..0.0103 rows=1 loops=204802)
 ```
 
+### 실행계획 분석
+
 **공통점**
 - theme에 대해서 커버링 인덱스가 적용되었습니다.
 > Covering index lookup on dt using idx_theme_dataset (theme = '입학')
@@ -192,5 +194,17 @@ CREATE INDEX idx_theme_dataset ON dataset_theme (theme, dataset_id);
 > Nested loop inner join
 - created_date에 대한 인덱싱 적용 여부가 다릅니다.
 > Index scan on d using idx_dataset_created_date (reverse)
+
+커버링 인덱스는 두 쿼리 모두 성공적으로 동작하였습니다.    
+
+차이점은 서브쿼리와 join문의 반환되는 결과 값의 차이에서 알 수 있습니다.    
+ 
+서브 쿼리의 존재 이유는 메인 쿼리에 대한 조건을 넣는것이 목적이기 때문에 메인쿼리와 독립적으로 동작합니다.    
+
+하지만 join문은 두 테이블을 합쳐서 가져오는 것 입니다.   
+ 
+
+
+
 
 [클러스터드 인덱스 & 논 클러스터드 인덱스](https://www.tpointtech.com/mysql-clustered-vs-non-clustered-index)
