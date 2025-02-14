@@ -1,3 +1,6 @@
+아래 글에 대한 일부분을 구체화한 글 입니다.    
+[검색 쿼리 분석](https://github.com/HY-DATA-project/HY-DATA-BE/wiki/%EA%B2%80%EC%83%89-%EC%BF%BC%EB%A6%AC-%EB%B6%84%EC%84%9D)
+
 # 테이블 구조
 현재 테이블에 대해 대략적인 구조는 다음과 같습니다.    
 
