@@ -41,7 +41,6 @@ IN 연산자는 서브 쿼리에 대한 결과값을 통해 메인쿼리를 실�
                                 -> Filter: (dt.theme = '입학')  (cost=172776 rows=187894) (actual time=3.36..1943 rows=204802 loops=1)
                                     -> Table scan on dt  (cost=172776 rows=1.69e+6) (actual time=3.36..1405 rows=1.84e+6 loops=1)
                 -> Single-row index lookup on d using PRIMARY (dataset_id = `<subquery2>`.dataset_id)  (cost=102636 rows=1) (actual time=0.0225..0.0225 rows=1 loops=204802)
-
 ```
 1. dataset_theme 에서 theme = '입학' 인 행의 dataset_id 인 임시 테이블 생성 & dataset_id 중복 행 제거
 2. dataset 테이블에서 해당 dataset_id 행 조회
