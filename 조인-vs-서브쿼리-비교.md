@@ -188,7 +188,7 @@ CREATE INDEX idx_theme_dataset ON dataset_theme (theme, dataset_id);
 > Covering index lookup on dt using idx_theme_dataset (theme = '입학')
 
 **차이점**
-- 중첩 루프 조인의 적용시점이 다릅니다.
+- 중첩 루프 조인의 적용시점과 개수가 다릅니다.
 > Nested loop inner join
 - created_date에 대한 인덱싱 적용 여부가 다릅니다.
 > Index scan on d using idx_dataset_created_date (reverse)
