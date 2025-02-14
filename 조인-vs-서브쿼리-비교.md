@@ -85,7 +85,7 @@ EXISTS 연산자는 메인쿼리에 대하여 서브 쿼리 결과값이 존재�
 이는 mysql 옵티마이저가 판단하여 실행 한 것인데 옵티마이저는 `테이블 통계 정보`에 따라 테이블크기,index,카디널리티등의 정보를 기반으로 실행 순서를 최적화합니다.    
 현재 서브쿼리에는 dataset_theme 컬럼에 대한 where절이 존재하는데(WHERE dt.theme = '입학') 옵티마이저는 이를 먼저 실행하여 필터링 부터 하는게 더 빠르다고 판단했기 때문입니다.        
 
-### INNER JOIN
+### JOIN
 
 ### 특징과 실행할 쿼리
 INNER JOIN은 테이블을 합쳐서 조회합니다.   
@@ -191,21 +191,27 @@ CREATE INDEX idx_theme_dataset ON dataset_theme (theme, dataset_id);
 > Covering index lookup on dt using idx_theme_dataset (theme = '입학')
 
 **차이점**
-- 중첩 루프 조인의 적용시점과 개수가 다릅니다.
+- 서브쿼리는 중첩 루프 조인
 > Nested loop inner join
 - created_date에 대한 인덱싱 적용 여부가 다릅니다.
 > Index scan on d using idx_dataset_created_date (reverse)
 
 커버링 인덱스는 두 쿼리 모두 성공적으로 동작하였습니다.    
 
-차이점은 서브쿼리와 join문의 반환되는 결과 값의 차이에서 알 수 있습니다.    
- 
-서브 쿼리의 존재 이유는 메인 쿼리에 대한 조건을 넣는것이 목적이기 때문에 메인쿼리와 독립적으로 동작합니다.    
+차이가 존재하는 이유는 근본적인 서브쿼리와 join문의 반환되는 결과 값의 차이에서 알 수 있습니다.     
+서브 쿼리는 메인 쿼리의 결과를 가져오는 것이 목적입니다.   
+그래서 위의 실행계획을 보면 메인 쿼리에 있는 dataset 테이블에 대해서 created_date를 index scan을 진행하고 임시테이블로 조건을 만족하는지 하나씩 확인합니다.    
+이 과정에서 중첩 루프 조인이 사용되지만 limit가 10이기 때문에 43번안에 원하는 결과값을 얻을 수 있었습니다.    
 
-하지만 join문은 두 테이블을 합쳐서 가져오는 것 입니다.   
- 
+하지만 join문은 두 테이블을 합치는 것이 목적입니다.      
+그래서 dataset과 dataset_theme의 테이블을 합치는 작업을 진행하였고,    
+이 과정에서 2040802번의 루프를 반복한 것을 확인할 수 있습니다.   
+또한 중첩된 테이블에 대해서는 dataset테이블에 created_date 인덱싱을 사용할 수 없기에 지연이 더 많이 된 것을 확인할 수 있습니다.   
 
+# 결론
 
+서브쿼리와 커버링 인덱싱을 활용하여 8초->0.4초의 성능 개선을 이룰 수 있었습니다.
 
-
+**참고자료**
 [클러스터드 인덱스 & 논 클러스터드 인덱스](https://www.tpointtech.com/mysql-clustered-vs-non-clustered-index)
+[Optimizing Subqueries with Materialization](https://dev.mysql.com/doc/refman/8.4/en/subquery-materialization.html)
