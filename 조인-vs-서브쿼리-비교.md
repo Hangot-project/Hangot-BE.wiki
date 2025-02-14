@@ -170,7 +170,6 @@ CREATE INDEX idx_theme_dataset ON dataset_theme (theme, dataset_id);
                 -> Filter: (dt.dataset_id is not null)  (cost=43313 rows=423324) (actual time=1.5..183 rows=204802 loops=1)
                     -> Filter: (dt.theme = '입학')  (cost=43313 rows=423324) (actual time=1.5..171 rows=204802 loops=1)
                         -> Covering index lookup on dt using idx_theme_dataset (theme = '입학')  (cost=43313 rows=423324) (actual time=1.5..141 rows=204802 loops=1)
-
 ```
 ### join 문
 ```
@@ -182,7 +181,16 @@ CREATE INDEX idx_theme_dataset ON dataset_theme (theme, dataset_id);
                     -> Filter: ((dt.theme = '입학') and (dt.dataset_id is not null))  (cost=43313 rows=423324) (actual time=1.02..374 rows=204802 loops=1)
                         -> Covering index lookup on dt using idx_theme_dataset (theme = '입학')  (cost=43313 rows=423324) (actual time=1.01..196 rows=204802 loops=1)
                     -> Single-row index lookup on d using PRIMARY (dataset_id = dt.dataset_id)  (cost=0.664 rows=1) (actual time=0.00988..0.0103 rows=1 loops=204802)
-
 ```
+
+**공통점**
+- theme에 대해서 커버링 인덱스가 적용되었습니다.
+> Covering index lookup on dt using idx_theme_dataset (theme = '입학')
+
+**차이점**
+- 중첩 루프 조인의 적용시점이 다릅니다.
+> Nested loop inner join
+- created_date에 대한 인덱싱 적용 여부가 다릅니다.
+> Index scan on d using idx_dataset_created_date (reverse)
 
 [클러스터드 인덱스 & 논 클러스터드 인덱스](https://www.tpointtech.com/mysql-clustered-vs-non-clustered-index)
