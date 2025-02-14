@@ -4,9 +4,8 @@
 <img width="250" src="https://github.com/user-attachments/assets/e01b862b-656c-43c3-894f-9e27eb83f8b2" />
 
 # 목표
-목표는 특정 theme인 dataset을 가지고 오는 것 입니다.    
-일반적으로 다른 테이블에 대한 정보를 이용하여 조회를 할때는 inner join 이나 서브쿼리(exists,in)을
- 이용할 수 있는데, 각각 어떤 차이가 있는지 비교해 보았습니다.
+목표는 특정 theme인 dataset을 최적의 쿼리로 가지고 오는 것 입니다.    
+일반적으로 다른 테이블에 대한 정보를 이용하여 조회를 할때는 inner join 이나 서브쿼리(exists,in)을 이용할 수 있는데,각각 어떤 차이가 있는지 비교해 보았습니다.
 
 > 현재는 created_date에 대해서만 index는 적용되어 있습니다.  
 
