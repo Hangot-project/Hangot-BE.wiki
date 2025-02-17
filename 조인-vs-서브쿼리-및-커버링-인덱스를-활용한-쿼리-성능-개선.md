@@ -223,7 +223,7 @@ CREATE INDEX idx_theme_dataset ON dataset_theme (theme, dataset_id);
 
 서브쿼리와 커버링 인덱싱을 활용하여 8초->0.4초의 성능 개선을 이룰 수 있었습니다.
 
-### 참고자료
+**참고자료**    
 
 [클러스터드 인덱스 & 논 클러스터드 인덱스](https://www.tpointtech.com/mysql-clustered-vs-non-clustered-index)     
 [Optimizing Subqueries with Materialization](https://dev.mysql.com/doc/refman/8.4/en/subquery-materialization.html)
