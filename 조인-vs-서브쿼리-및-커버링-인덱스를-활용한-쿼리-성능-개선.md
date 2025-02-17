@@ -30,7 +30,7 @@ FROM dataset d
 WHERE d.dataset_id IN (
     SELECT dt.dataset_id
     FROM dataset_theme as dt
-    WHERE dt.theme = '입학'
+    WHERE dt.theme = '입학' and d.id = dt.dataset_id
 ) order by d.created_date desc limit 10;
 ```
 
@@ -221,9 +221,8 @@ CREATE INDEX idx_theme_dataset ON dataset_theme (theme, dataset_id);
   하지만 서브쿼리도 10개의 결과값에 대해서만 추가 조회하면 되기 때문에 현재 상황에선 큰 이점이 되진 못합니다.      
 
 ## 파일 확장자 적용
-위와 같이 커버링인덱스를 활용하여 서브쿼리를 테스트해보았는데 예상과 달리 IN,EXISTS 연산자에서 차이를 보였습니다.    
 
-### IN 연산자 실행계획
+### 실행순서
 
 ```
 -> Limit: 10 row(s)  (actual time=2344..2344 rows=10 loops=1)
@@ -234,37 +233,9 @@ CREATE INDEX idx_theme_dataset ON dataset_theme (theme, dataset_id);
                     -> Covering index lookup on r using idx_type_dataset (type = 'csv')  (cost=23493 rows=229604) (actual time=0.137..33.7 rows=110226 loops=1)
                 -> Single-row index lookup on d using PRIMARY (dataset_id = r.dataset_id)  (cost=0.71 rows=1) (actual time=0.0106..0.0106 rows=1 loops=110226)
 ```
-
-### EXISTS 연산자 실행계획
-```
--> Limit: 10 row(s)  (cost=328772 rows=10) (actual time=78.4..78.4 rows=10 loops=1)
-    -> Nested loop inner join  (cost=328772 rows=2.3e+6) (actual time=78.4..78.4 rows=10 loops=1)
-        -> Index scan on d using idx_dataset_created_date (reverse)  (cost=0.0667 rows=10) (actual time=0.793..0.833 rows=10 loops=1)
-        -> Constant row from <subquery2>  (cost=76397..76397 rows=1) (actual time=7.76..7.76 rows=1 loops=10)
-            -> Materialize with deduplication  (cost=76397..76397 rows=229604) (actual time=77.6..77.6 rows=1 loops=1)
-                -> Filter: (r.`type` = 'csv')  (cost=23493 rows=229604) (actual time=0.049..65.7 rows=110226 loops=1)
-                    -> Covering index lookup on r using idx_type_dataset (type = 'csv')  (cost=23493 rows=229604) (actual time=0.0465..55.7 rows=110226 loops=1)
-```
-
 ### 실행계획 분석
 
-**공통점**
-- type에 대해서 커버링 인덱스가 적용되었습니다.
-> Covering index lookup on r using idx_type_dataset (type = 'csv')
-
-**차이점**
-- Materialization 최적화가 Exists 경우에만 적용되었습니다.
-> Materialize with deduplication
-- 중첩 루프 조인 실행 순서가 다릅니다.
-> Nested loop inner join
-- created_date에 대한 인덱싱 적용 여부가 다릅니다.
-> Index scan on d using idx_dataset_created_date (reverse) 
-
 서브쿼리를 사용하였는데 theme에 대해서 join을 사용했을때와 비슷한 실행계획이 나왔습니다.    
-중요하게 봐야할 차이점은 `Materialization 최적화` 적용 여부입니다.    
-
-theme에 대해서는 IN,EXISTS 연산자 모두 Materialization 최적화가 적용되었습니다.   
-현재 상황과 어떤 차이점이 있는지 알아보기 위해 Materialization 최적화가 무엇인지 더 자세히 살펴보겠습니다.  
 
 ## Materialization 최적화
 
