@@ -281,4 +281,3 @@ Materialization 최적화는 내부에 임시테이블을 만드는 것 입니�
 
 [클러스터드 인덱스 & 논 클러스터드 인덱스](https://www.tpointtech.com/mysql-clustered-vs-non-clustered-index)     
 [Optimizing Subqueries with Materialization](https://dev.mysql.com/doc/refman/8.4/en/subquery-materialization.html)     
-[Optimizing Derived Tables, View References, and Common Table Expressions with Merging or Materialization](https://dev.mysql.com/doc/refman/8.4/en/derived-table-optimization.html)
