@@ -4,13 +4,19 @@
 # 테이블 구조
 현재 테이블에 대해 대략적인 구조는 다음과 같습니다.    
 
-<img width="250" src="https://github.com/user-attachments/assets/e01b862b-656c-43c3-894f-9e27eb83f8b2" />
+<img width="400" alt="스크린샷 2025-02-14 오후 6 12 52" src="https://github.com/user-attachments/assets/0f2e7985-3cb3-4af9-ad1d-01fce48e292c" />
 
 # 목표
-목표는 특정 theme인 dataset을 최적의 쿼리로 가지고 오는 것 입니다.    
-일반적으로 다른 테이블에 대한 정보를 이용하여 조회를 할때는 inner join 이나 서브쿼리(exists,in)을 이용할 수 있는데,각각 어떤 차이가 있는지 비교해 보았습니다.
+목표는 특정 주제(dataset_theme.theme)와 특정 파일 확장자(resource.type)를 가진 dataset을 최적의 쿼리로 조회하는 것입니다.    
+dataset_theme와 resource 테이블의 차이점은 dataset과의 관계에서 찾을 수 있습니다.     
+- dataset_theme는 dataset과 1:N 관계를 가집니다.
+- resource는 dataset과 1:1 관계를 가집니다.
 
-> 현재는 created_date에 대해서만 index는 적용되어 있습니다.  
+우선, dataset_theme 테이블을 중심으로 조회 방식을 분석해보겠습니다.       
+데이터를 조회할 때는 `JOIN` 또는 `서브쿼리 (IN,EXISTS)` 를 사용할 수 있습니다.    
+각 방법의 차이점을 비교하여 어떤 방식이 최적의 성능을 제공하는지 알아보겠습니다.    
+
+> 현재는 dataset.created_date에 대해서만 index는 적용되어 있습니다.  
 
 # 쿼리 비교
 
@@ -164,7 +170,7 @@ CREATE INDEX idx_theme_dataset ON dataset_theme (theme, dataset_id);
 
 차이를 알아보기 위해 서브쿼리와 조인 상황에 대해서 실행계획을 확인해보았습니다.   
 
-### 서브쿼리
+### 서브쿼리 실행계획
 ```
 -> Limit: 10 row(s)  (cost=522492 rows=10) (actual time=463..464 rows=10 loops=1)
     -> Nested loop inner join  (cost=522492 rows=4.23e+6) (actual time=463..464 rows=10 loops=1)
@@ -175,7 +181,7 @@ CREATE INDEX idx_theme_dataset ON dataset_theme (theme, dataset_id);
                     -> Filter: (dt.theme = '입학')  (cost=43313 rows=423324) (actual time=1.5..171 rows=204802 loops=1)
                         -> Covering index lookup on dt using idx_theme_dataset (theme = '입학')  (cost=43313 rows=423324) (actual time=1.5..141 rows=204802 loops=1)
 ```
-### join 문
+### join 실행계획
 ```
 -> Limit: 10 row(s)  (actual time=5856..5856 rows=10 loops=1)
     -> Sort: d.created_date DESC, limit input to 10 row(s) per chunk  (actual time=5856..5856 rows=10 loops=1)
@@ -194,7 +200,7 @@ CREATE INDEX idx_theme_dataset ON dataset_theme (theme, dataset_id);
 > Covering index lookup on dt using idx_theme_dataset (theme = '입학')
 
 **차이점**
-- 서브쿼리는 중첩 루프 조인
+- 중첩 루프 조인 실행 순서가 다릅니다.
 > Nested loop inner join
 - created_date에 대한 인덱싱 적용 여부가 다릅니다.
 > Index scan on d using idx_dataset_created_date (reverse)
@@ -206,12 +212,66 @@ CREATE INDEX idx_theme_dataset ON dataset_theme (theme, dataset_id);
 그래서 위의 실행계획을 보면 메인 쿼리에 있는 dataset 테이블에 대해서 created_date를 index scan을 진행하고 임시테이블로 조건을 만족하는지 하나씩 확인합니다.    
 이 과정에서 중첩 루프 조인이 사용되지만 limit가 10이기 때문에 43번안에 원하는 결과값을 얻을 수 있었습니다.    
 
+
 하지만 join문은 `테이블 결합`이 목적입니다.      
 그래서 dataset과 dataset_theme의 테이블을 합치는 작업을 진행하였고, 이 과정에서 2040802번의 루프가 반복되었습니다.    
 또한 중첩된 임시 테이블에 대해서는 dataset 테이블에 인덱싱을 사용할 수 없기에 정렬하는데 추가비용이 소모되었습니다.   
 
 > join문은 dataset_theme에 대한 테이블 정보도 조회가능하다는 장점이있습니다.     
   하지만 서브쿼리도 10개의 결과값에 대해서만 추가 조회하면 되기 때문에 현재 상황에선 큰 이점이 되진 못합니다.      
+
+## 파일 확장자 적용
+위와 같이 커버링인덱스를 활용하여 서브쿼리를 테스트해보았는데 예상과 달리 IN,EXISTS 연산자에서 차이를 보였습니다.    
+
+### IN 연산자 실행계획
+
+```
+-> Limit: 10 row(s)  (actual time=2344..2344 rows=10 loops=1)
+    -> Sort: d.created_date DESC, limit input to 10 row(s) per chunk  (actual time=2344..2344 rows=10 loops=1)
+        -> Stream results  (cost=209581 rows=229604) (actual time=0.503..2322 rows=110226 loops=1)
+            -> Nested loop inner join  (cost=209581 rows=229604) (actual time=0.46..1453 rows=110226 loops=1)
+                -> Filter: ((r.`type` = 'csv') and (r.dataset_id is not null))  (cost=23493 rows=229604) (actual time=0.142..197 rows=110226 loops=1)
+                    -> Covering index lookup on r using idx_type_dataset (type = 'csv')  (cost=23493 rows=229604) (actual time=0.137..33.7 rows=110226 loops=1)
+                -> Single-row index lookup on d using PRIMARY (dataset_id = r.dataset_id)  (cost=0.71 rows=1) (actual time=0.0106..0.0106 rows=1 loops=110226)
+```
+
+### EXISTS 연산자 실행계획
+```
+-> Limit: 10 row(s)  (cost=328772 rows=10) (actual time=78.4..78.4 rows=10 loops=1)
+    -> Nested loop inner join  (cost=328772 rows=2.3e+6) (actual time=78.4..78.4 rows=10 loops=1)
+        -> Index scan on d using idx_dataset_created_date (reverse)  (cost=0.0667 rows=10) (actual time=0.793..0.833 rows=10 loops=1)
+        -> Constant row from <subquery2>  (cost=76397..76397 rows=1) (actual time=7.76..7.76 rows=1 loops=10)
+            -> Materialize with deduplication  (cost=76397..76397 rows=229604) (actual time=77.6..77.6 rows=1 loops=1)
+                -> Filter: (r.`type` = 'csv')  (cost=23493 rows=229604) (actual time=0.049..65.7 rows=110226 loops=1)
+                    -> Covering index lookup on r using idx_type_dataset (type = 'csv')  (cost=23493 rows=229604) (actual time=0.0465..55.7 rows=110226 loops=1)
+```
+
+### 실행계획 분석
+
+**공통점**
+- type에 대해서 커버링 인덱스가 적용되었습니다.
+> Covering index lookup on r using idx_type_dataset (type = 'csv')
+
+**차이점**
+- Materialization 최적화가 Exists 경우에만 적용되었습니다.
+> Materialize with deduplication
+- 중첩 루프 조인 실행 순서가 다릅니다.
+> Nested loop inner join
+- created_date에 대한 인덱싱 적용 여부가 다릅니다.
+> Index scan on d using idx_dataset_created_date (reverse) 
+
+서브쿼리를 사용하였는데 theme에 대해서 join을 사용했을때와 비슷한 실행계획이 나왔습니다.    
+중요하게 봐야할 차이점은 `Materialization 최적화` 적용 여부입니다.    
+
+theme에 대해서는 IN,EXISTS 연산자 모두 Materialization 최적화가 적용되었습니다.   
+현재 상황과 어떤 차이점이 있는지 알아보기 위해 Materialization 최적화가 무엇인지 더 자세히 살펴보겠습니다.  
+
+## Materialization 최적화
+
+
+
+Materialization 최적화는 내부에 임시테이블을 만드는 것 입니다.   
+
 
 # 결론
 
@@ -220,4 +280,5 @@ CREATE INDEX idx_theme_dataset ON dataset_theme (theme, dataset_id);
 ### 참고자료
 
 [클러스터드 인덱스 & 논 클러스터드 인덱스](https://www.tpointtech.com/mysql-clustered-vs-non-clustered-index)     
-[Optimizing Subqueries with Materialization](https://dev.mysql.com/doc/refman/8.4/en/subquery-materialization.html)
+[Optimizing Subqueries with Materialization](https://dev.mysql.com/doc/refman/8.4/en/subquery-materialization.html)     
+[Optimizing Derived Tables, View References, and Common Table Expressions with Merging or Materialization](https://dev.mysql.com/doc/refman/8.4/en/derived-table-optimization.html)
