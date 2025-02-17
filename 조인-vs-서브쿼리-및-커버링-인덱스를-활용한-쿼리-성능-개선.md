@@ -7,12 +7,7 @@
 <img width="400" alt="스크린샷 2025-02-14 오후 6 12 52" src="https://github.com/user-attachments/assets/0f2e7985-3cb3-4af9-ad1d-01fce48e292c" />
 
 # 목표
-목표는 특정 주제(dataset_theme.theme)와 특정 파일 확장자(resource.type)를 가진 dataset을 최적의 쿼리로 조회하는 것입니다.    
-dataset_theme와 resource 테이블의 차이점은 dataset과의 관계에서 찾을 수 있습니다.     
-- dataset_theme는 dataset과 1:N 관계를 가집니다.
-- resource는 dataset과 1:1 관계를 가집니다.
-
-우선, dataset_theme 테이블을 중심으로 조회 방식을 분석해보겠습니다.       
+목표는 특정 주제(dataset_theme.theme)를 가진 dataset을 최적의 쿼리로 조회하는 것입니다.           
 데이터를 조회할 때는 `JOIN` 또는 `서브쿼리 (IN,EXISTS)` 를 사용할 수 있습니다.    
 각 방법의 차이점을 비교하여 어떤 방식이 최적의 성능을 제공하는지 알아보겠습니다.    
 
@@ -219,30 +214,6 @@ CREATE INDEX idx_theme_dataset ON dataset_theme (theme, dataset_id);
 
 > join문은 dataset_theme에 대한 테이블 정보도 조회가능하다는 장점이있습니다.     
   하지만 서브쿼리도 10개의 결과값에 대해서만 추가 조회하면 되기 때문에 현재 상황에선 큰 이점이 되진 못합니다.      
-
-## 파일 확장자 적용
-
-### 실행순서
-
-```
--> Limit: 10 row(s)  (actual time=2344..2344 rows=10 loops=1)
-    -> Sort: d.created_date DESC, limit input to 10 row(s) per chunk  (actual time=2344..2344 rows=10 loops=1)
-        -> Stream results  (cost=209581 rows=229604) (actual time=0.503..2322 rows=110226 loops=1)
-            -> Nested loop inner join  (cost=209581 rows=229604) (actual time=0.46..1453 rows=110226 loops=1)
-                -> Filter: ((r.`type` = 'csv') and (r.dataset_id is not null))  (cost=23493 rows=229604) (actual time=0.142..197 rows=110226 loops=1)
-                    -> Covering index lookup on r using idx_type_dataset (type = 'csv')  (cost=23493 rows=229604) (actual time=0.137..33.7 rows=110226 loops=1)
-                -> Single-row index lookup on d using PRIMARY (dataset_id = r.dataset_id)  (cost=0.71 rows=1) (actual time=0.0106..0.0106 rows=1 loops=110226)
-```
-### 실행계획 분석
-
-서브쿼리를 사용하였는데 theme에 대해서 join을 사용했을때와 비슷한 실행계획이 나왔습니다.    
-
-## Materialization 최적화
-
-
-
-Materialization 최적화는 내부에 임시테이블을 만드는 것 입니다.   
-
 
 # 결론
 
