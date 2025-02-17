@@ -9,7 +9,7 @@
 # 목표
 목표는 dataset에 대하여 인기순으로 정렬할때 최적화하여 조회하는 방법을 찾는 것 입니다.            
 인기순은 조회순,스크랩,다운로드 값을 기반으로 가중치를 이용하여 계산됩니다.    
-> 인기 : view+5*scrap+7*download     
+> 인기 : view + 5 * scrap + 7 * download     
 
 
 # 실행계획 분석
@@ -64,7 +64,7 @@ ALTER TABLE dataset ADD COLUMN popular INT AS (view + 5*scrap + 7*download) VIRT
 
 ### VIRTUAL
 
-실제 컬럼과 달리 디스크에 저장하지 않고 조회할 때 실시간으로 계산하여 반환하는 방식입니다. 
+실제 컬럼과 달리 디스크에 저장하지 않고 조회시 컬럼값을 갱신합니다.    
 다음과 같은 쿼리로 생성할 수 있습니다.       
 
 ```sql
@@ -73,6 +73,19 @@ ALTER TABLE dataset ADD COLUMN popular INT AS (view + 5*scrap + 7*download) VIRT
 
 해당방식의 문제는 값이 변동되도 인덱싱이 갱신되지 않습니다.    
 그러므로 view,download,scrap 같이 수시로 변동되는 값을 기반으로 만든 popular는 적절하지 못합니다.  
+
+### STORED
+
+실제 컬럼과 같이 디스크에 저장되고 않고 INSERT 및 UPDATE시 컬럼값을 갱신합니다.    
+다음과 같은 쿼리로 생성할 수 있습니다.       
+
+```sql
+ALTER TABLE dataset ADD COLUMN popular INT AS (view + 5*scrap + 7*download) STORED;
+```
+
+해당방식의 문제는 값이 변동되도 인덱싱이 갱신되지 않습니다.    
+그러므로 view,download,scrap 같이 수시로 변동되는 값을 기반으로 만든 popular는 적절하지 못합니다.  
+
 
 ## 함수 기반 인덱싱
 
