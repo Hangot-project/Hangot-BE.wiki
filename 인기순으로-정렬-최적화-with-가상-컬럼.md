@@ -42,29 +42,37 @@ order by ((d.view+(5*d.scrap))+(7*d.download)) desc LIMIT 10;
 실제로 컬럼을 추가하고 인덱싱을 적용하는 방법입니다.    
 
 **장점**
-- 직관적이다
+- 컬럼이름으로 정렬하면 되므로 쿼리가 간단해진다 
 
 **단점**
-- 첫 적용시 모든 컬럼에 대해 계산하고 컬럼에 값을 넣어줘야 하기에 과정이 번거롭
-- 조회할 필요가 없는 데이터를 디스크에 저장해야한다
-- 컬럼들 값이 하나라도 변동될때마다 직접 갱신을 해줘야 한다
+- 첫 적용시 모든 컬럼에 대해 계산하고 컬럼에 값을 넣어줘야 하기에 과정이 번거롭다
+- 조회할 필요가 없는 컬럼값을 디스크에 저장해야한다
+- 컬럼 값이 하나라도 변동될때마다 직접 갱신을 해줘야 한다
+
 
 ## 가상 컬럼 생성
 
 MySQL에서 제공하는 `가상 컬럼`에 인덱싱을 적용하는 방식입니다.     
-가상 컬럼에는 `VIRTUAL`과 `STORED` 방식이 있습니다.
+가상 컬럼에는 `VIRTUAL`과 `STORED` 방식이 있습니다.    
 
 ### VIRTUAL
 
 실제 컬럼과 달리 디스크에 저장하지 않고 조회할 때 실시간으로 계산하여 반환하는 방식입니다. 
-다음과 같은 쿼리로 생성할 수 있습니다.       
+다음과 같은 쿼리로 생성할 수 있습니다.  
+> 인덱싱값은 디스크에 저장됩니다.     
 
 ```sql
 ALTER TABLE dataset ADD COLUMN popular INT AS (view + 5*scrap + 7*download) VIRTUAL;
+CREATE INDEX idx_popular on dataset(popular);
 ```
 
-해당방식의 문제는 값이 변동되도 인덱싱이 갱신되지 않습니다.    
-따라서 view,scrap,download 같이 수시로 변동되는 값을 기반으로 만든 인기순에는 적용하기 어렵습니다.    
+**장점**
+- 첫 적용시에도 계산을 해주어 컬럼에 값을 넣기 때문에 쉽게 적용할 수 있다
+- 컬럼이름으로 정렬하면 되므로 쿼리가 간단해진다 
+
+**단점**
+- 테이블 구조를 변경해야한다 
+- 조회시에 계산하므로 조회 비용이 추가된다
 
 ### STORED
 
@@ -73,14 +81,30 @@ ALTER TABLE dataset ADD COLUMN popular INT AS (view + 5*scrap + 7*download) VIRT
 
 ```sql
 ALTER TABLE dataset ADD COLUMN popular INT AS (view + 5*scrap + 7*download) STORED;
+CREATE INDEX idx_popular on dataset(popular);
 ```
 
 **장점**
-- 첫 적용시에도 계산을 해주어 컬럼에 값을 넣기 때문에 과정이 간단하다
-- 컬럼값이 변동되어도 직접 갱신하지 않아도 된다
+- 첫 적용시에도 계산을 해주어 컬럼에 값을 넣기 때문에 쉽게 적용할 수 있다
+- 컬럼이름으로 정렬하면 되므로 쿼리가 간단해진다 
 
 **단점**
-- 조회할 필요가 없는 데이터를 디스크에 저장해야한다
+- 테이블 구조를 변경해야한다 
+- 컬럼값을 디스크에 저장해야한다
+- 삽입과 갱신시에 계산하므로 삽입,갱신 비용이 추가된다
+
+## 성능 비교
+<img width="593" src="https://github.com/user-attachments/assets/9d6b7d9b-b85a-46d8-bf43-5f2c9f15e27e" />       
+ 
+순서대로 `VIRTUAL`,`STORED`를 적용하였을때 쿼리 실행 시간입니다.    
+페이징으로 인해 10개만 조회하는 쿼리 특성상 성능의 차이는 사실 없다고 봐도 무방합니다.   
+또한 저장공간도 int 크기 만큼의 컬럼만 하나 추가되는 것이기에 크지 않습니다.   
+
+인덱싱 관점에서는 두 가상컬럼 방식 실제컬럼과 같이 모두 동일하게 동작하므로 두 방식의 차이는 미비합니다.   
+
+## ORM과의 호환성
+
+
 
 
 ## 함수 기반 인덱싱
@@ -93,12 +117,11 @@ CREATE INDEX idx_popular on dataset((view + 5 * scrap + 7 * download));
 ``` 
 
 **장점**
-- 테이블을 수정하지 않고 적용할 수 있다
-- 조회할 필요없는 데이터를 디스크에 따로 저장하지 않아도 된다
+- 테이블을 구조를 변경하지 않아도 된다
+- 디스크에 따로 저장하지 않아도 된다
 
 **단점**
-- MySQL 8.0 이상부터 지원한다
-- order
+- 정렬시 표현식을 직접 작성해야한다
 
 **참고자료**    
-[CREATE TABLE and Generated Columns](https://dev.mysql.com/doc/refman/8.4/en/create-table-generated-columns.html7)
+[CREATE TABLE and Generated Columns](https://dev.mysql.com/doc/refman/8.4/en/create-table-generated-columns.html)
