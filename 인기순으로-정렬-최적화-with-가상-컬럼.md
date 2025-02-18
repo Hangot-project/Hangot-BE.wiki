@@ -93,7 +93,7 @@ CREATE INDEX idx_popular on dataset(popular);
 - 컬럼값을 디스크에 저장해야한다
 - 삽입과 갱신시에 계산하므로 삽입,갱신 비용이 추가된다
 
-## 성능 비교
+### 성능 비교
 <img width="593" src="https://github.com/user-attachments/assets/9d6b7d9b-b85a-46d8-bf43-5f2c9f15e27e" />       
  
 순서대로 `VIRTUAL`,`STORED`를 적용하였을때 쿼리 실행 시간입니다.    
@@ -102,10 +102,21 @@ CREATE INDEX idx_popular on dataset(popular);
 
 인덱싱 관점에서는 두 가상컬럼 방식 실제컬럼과 같이 모두 동일하게 동작하므로 두 방식의 차이는 미비합니다.   
 
-## ORM과의 호환성
+### JPA와의 호환성
+ 
+JPA는 Mysql의 가상컬럼을 지원하지 않으므로 적용시키려면 native query를 작성해야합니다.          
 
+간접적으로는 Hibernate에서의 `@Formula` 어노테이션을 이용하여 어플리케이션 레벨에서 가상컬럼 같이 표현할 수 있지만  
+   
+```java
+@Formula(value = "view + 5 * scrap + 7 * download")
+private Integer popular;
+```
 
-
+popular로 정렬을 하면 표현식으로 쿼리가 실행되기 때문에 가상 컬럼으로의 인덱싱은 활용하기 어렵습니다.
+```sql
+order by d.view + 5 * d.scrap + 7 * d.download desc 
+```
 
 ## 함수 기반 인덱싱
 
@@ -119,9 +130,19 @@ CREATE INDEX idx_popular on dataset((view + 5 * scrap + 7 * download));
 **장점**
 - 테이블을 구조를 변경하지 않아도 된다
 - 디스크에 따로 저장하지 않아도 된다
+- Hibernate에 @Formula를 이용할 수 있다
 
 **단점**
-- 정렬시 표현식을 직접 작성해야한다
+- native query에선 표현식을 직접 작성해야한다
+
+# 결론
+
+함수 기반 인덱싱을 통해 어플리케이션 레벨에서도 유지보수가 쉽고 성능도 올릴 수 있었습니다.    
+
+<img width="731"  src="https://github.com/user-attachments/assets/b227a91b-c344-4d4f-846c-abaf993bd93f" />
+
+실행결과 인덱싱 적용 전후로 **2.5s -> 0.0025s** 의 성능개선을 이룰 수 있었습니다.   
 
 **참고자료**    
-[CREATE TABLE and Generated Columns](https://dev.mysql.com/doc/refman/8.4/en/create-table-generated-columns.html)
+[CREATE TABLE and Generated Columns](https://dev.mysql.com/doc/refman/8.4/en/create-table-generated-columns.html)    
+[Hibernate 공식문서](https://docs.jboss.org/hibernate/stable/orm/userguide/html_single/Hibernate_User_Guide.html#mapping-column-formula)
