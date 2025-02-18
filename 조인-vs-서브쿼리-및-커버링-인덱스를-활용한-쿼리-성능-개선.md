@@ -86,7 +86,7 @@ EXISTS 연산자는 메인쿼리에 대하여 서브 쿼리 결과값이 존재�
                 -> Single-row index lookup on d using PRIMARY (dataset_id = `<subquery2>`.dataset_id)  (cost=156429 rows=1) (actual time=0.0272..0.0272 rows=1 loops=204802)
 ```
 메인 쿼리가 먼저 실행될거라는 예상과 다르게 IN 연산자와 똑같이 서브 쿼리가 먼저 실행되고 똑같은 순서대로 진행이 되었습니다.    
-이는 mysql 옵티마이저가 판단하여 실행 한 것인데 옵티마이저는 `테이블 통계 정보`에 따라 테이블크기,index,카디널리티등의 정보를 기반으로 실행 순서를 최적화합니다.    
+MySQL 옵티마이저는 `테이블 통계 정보`에 따라 테이블크기,index,카디널리티등의 정보를 기반으로 비용을 추정하여 예상 최적의 실행 게획을 선택합니다.          
 현재 서브쿼리에는 dataset_theme 컬럼에 대한 where절이 존재하는데(WHERE dt.theme = '입학') 옵티마이저는 이를 먼저 실행하여 필터링 부터 하는게 더 빠르다고 판단했기 때문입니다.        
 
 ## JOIN
