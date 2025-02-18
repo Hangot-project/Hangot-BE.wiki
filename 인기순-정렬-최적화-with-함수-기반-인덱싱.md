@@ -102,7 +102,7 @@ CREATE INDEX idx_popular on dataset(popular);
 
 인덱싱 관점에서는 두 가상컬럼 방식 실제컬럼과 같이 모두 동일하게 동작하므로 두 방식의 차이는 미비합니다.   
 
-### JPA와의 호환성
+### JPA와의 호환성 문제
  
 JPA는 Mysql의 가상컬럼을 지원하지 않으므로 적용시키려면 native query를 작성해야합니다.          
 
