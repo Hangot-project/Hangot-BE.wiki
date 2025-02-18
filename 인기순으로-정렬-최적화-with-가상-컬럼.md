@@ -38,11 +38,11 @@ order by ((d.view+(5*d.scrap))+(7*d.download)) desc LIMIT 10;
 실제로 컬럼을 추가하고 인덱싱을 적용하는 방법입니다.    
 
 **장점**
-- 단순하다
+- 직관적이다
 
 **단점**
-- 테이블을 수정하고 첫 적용시 모든 컬럼에 대해 계산해야하기 때문에 운영 서버에 큰 부하가 갈 수 있다
-- 조회시에는 필요없는 데이터이다
+- 첫 적용시 모든 컬럼에 대해 계산하고 컬럼에 값을 넣어줘야 하기에 과정이 번거롭
+- 조회할 필요가 없는 데이터를 디스크에 저장해야한다
 - 컬럼들 값이 하나라도 변동될때마다 직접 갱신을 해줘야 한다
 
 ## 가상 컬럼 생성
@@ -60,41 +60,41 @@ ALTER TABLE dataset ADD COLUMN popular INT AS (view + 5*scrap + 7*download) VIRT
 ```
 
 해당방식의 문제는 값이 변동되도 인덱싱이 갱신되지 않습니다.    
-그러므로 view,download,scrap 같이 수시로 변동되는 값을 기반으로 만든 popular는 적절하지 못합니다.   
-
-### VIRTUAL
-
-실제 컬럼과 달리 디스크에 저장하지 않고 조회시 컬럼값을 갱신합니다.    
-다음과 같은 쿼리로 생성할 수 있습니다.       
-
-```sql
-ALTER TABLE dataset ADD COLUMN popular INT AS (view + 5*scrap + 7*download) VIRTUAL;
-```
-
-해당방식의 문제는 값이 변동되도 인덱싱이 갱신되지 않습니다.    
-그러므로 view,download,scrap 같이 수시로 변동되는 값을 기반으로 만든 popular는 적절하지 못합니다.  
+따라서 view,scrap,download 같이 수시로 변동되는 값을 기반으로 만든 인기순에는 적용하기 어렵습니다.    
 
 ### STORED
 
-실제 컬럼과 같이 디스크에 저장되고 않고 INSERT 및 UPDATE시 컬럼값을 갱신합니다.    
+실제 컬럼과 같이 디스크에 저장되고 INSERT 및 UPDATE시 컬럼값을 갱신합니다.    
 다음과 같은 쿼리로 생성할 수 있습니다.       
 
 ```sql
 ALTER TABLE dataset ADD COLUMN popular INT AS (view + 5*scrap + 7*download) STORED;
 ```
 
-해당방식의 문제는 값이 변동되도 인덱싱이 갱신되지 않습니다.    
-그러므로 view,download,scrap 같이 수시로 변동되는 값을 기반으로 만든 popular는 적절하지 못합니다.  
+**장점**
+- 첫 적용시에도 계산을 해주어 컬럼에 값을 넣기 때문에 과정이 간단하다
+- 컬럼값이 변동되어도 직접 갱신하지 않아도 된다
+
+**단점**
+- 조회할 필요가 없는 데이터를 디스크에 저장해야한다
 
 
 ## 함수 기반 인덱싱
 
 함수 자체를 인덱싱을 적용하는 방법입니다.    
+다음과 같은 쿼리로 생성할 수 있습니다.       
+
+```sql
+CREATE INDEX idx_popular on dataset((view + 5 * scrap + 7 * download));
+``` 
 
 **장점**
-- 단순하다
+- 테이블을 수정하지 않고 적용할 수 있다
+- 조회할 필요없는 데이터를 디스크에 따로 저장하지 않아도 된다
 
 **단점**
 - MySQL 8.0 이상부터 지원한다
-- 조회시에는 필요없는 데이터이다
-- 컬럼들 값이 하나라도 변동될때마다 직접 갱신을 해줘야 한다
+- order
+
+**참고자료**    
+[CREATE TABLE and Generated Columns](https://dev.mysql.com/doc/refman/8.4/en/create-table-generated-columns.html7)
