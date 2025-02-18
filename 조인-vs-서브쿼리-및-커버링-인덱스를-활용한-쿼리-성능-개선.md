@@ -219,11 +219,26 @@ CREATE INDEX idx_theme_dataset ON dataset_theme (theme, dataset_id);
 > join문은 dataset_theme에 대한 테이블 정보도 조회가능하다는 장점이있습니다.     
   하지만 서브쿼리도 10개의 결과값에 대해서만 추가 조회하면 되기 때문에 현재 상황에선 큰 이점이 되진 못합니다.      
 
+## 조금 더 생각해볼거리
+
+현재 데이터 구조에서는 dataset에 created_date 인덱스를 활용하여 최신순의 dataset을 하나씩 조회하며 조건을 일치여부를 확인하는 실행계획이 좋은 성능을 보였습니다.    
+
+하지만 이 실행계획은 다음과 같은 상황에서는 부적절합니다.    
+### 반례
+- 조건을 만족하는 dataset이 과거에 몰려있어 최신순의 인덱스 스캔이 거의 풀스캔 처럼 동작할 경우
+- 조건을 만족하는 값이 매우 적어 최신순에 대한 정렬 비용이 적을 경우
+
+MySQL 옵티마이저는 통계 기반으로 Cost을 추정하여 최적의 실행계획을 선택하지만,          
+비즈니스 모델을 완벽히 이해할수 없기에 항상 최적의 결과를 도출하지는 못합니다.    
+
+이러한 경우 `옵티마이저 힌트`를 활용하여 원하는 실행계획을 유도하는 방법도 고려해볼 수 있습니다.        
+
 # 결론
 
-서브쿼리와 커버링 인덱싱을 활용하여 8초->0.4초의 성능 개선을 이룰 수 있었습니다.
+서브쿼리와 커버링 인덱싱을 활용하여 8초->0.4초의 성능 개선을 이룰 수 있었습니다.    
 
 **참고자료**    
 
 [클러스터드 인덱스 & 논 클러스터드 인덱스](https://www.tpointtech.com/mysql-clustered-vs-non-clustered-index)     
-[Optimizing Subqueries with Materialization](https://dev.mysql.com/doc/refman/8.4/en/subquery-materialization.html)
+[Optimizing Subqueries with Materialization](https://dev.mysql.com/doc/refman/8.4/en/subquery-materialization.html).   
+[Optimizer Hints](https://dev.mysql.com/doc/refman/8.4/en/optimizer-hints.html)
