@@ -130,10 +130,11 @@ CREATE INDEX idx_popular on dataset((view + 5 * scrap + 7 * download));
 **장점**
 - 테이블을 구조를 변경하지 않아도 된다
 - 디스크에 따로 저장하지 않아도 된다
-- Hibernate에 @Formula를 이용할 수 있다
+- Hibernate에 @Formula를 이용히여 해당 컬럼으로 정렬을 수행할 수 있다
 
 **단점**
 - native query에선 표현식을 직접 작성해야한다
+- 다른 ORM에선 제대로 활용 못할 수도 있다
 
 # 결론
 
