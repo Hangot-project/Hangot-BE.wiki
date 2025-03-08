@@ -134,7 +134,7 @@ CREATE INDEX idx_popular on dataset((view + 5 * scrap + 7 * download));
 
 **단점**
 - native query에선 표현식을 직접 작성해야한다
-- 다른 ORM에선 제대로 활용 못할 수도 있다
+- 다른 ORM에선 제대로 활용 못할 수 도 있다
 
 # 결론
 
