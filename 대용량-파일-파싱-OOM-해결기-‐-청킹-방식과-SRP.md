@@ -66,7 +66,7 @@ OOM 문제 해결 및 메모리 최적화를 위해 청크(Chunk) 방식을 도�
 - CsvParser는 이름 그대로 파싱을 담당하는 객체이므로, SRP에 의해 DB 저장 로직을 의존하지 않도록
 
 이러한 목표를 달성하기 위해 콜백(Callback) 패턴을 활용한 CsvParser를 구현했습니다.
-> Stream 방식도 고려했지만, 구현 난이도가 복잡했고 청크(Chunk) 단위의 데이터 처리는 콜백 패턴이 더 직관적이였습니다.
+> Stream으로 배치 처리를 구현하려면 커스텀 Collector와 상태 관리가 필요하여, 구현이 간단한 콜백방식으로 처리했습니다.
 
 ### 개선된 CsvParser (청크 방식)
 
@@ -107,6 +107,10 @@ public class CsvParser{
 
 - 이를 통해 CsvParser는 DB 저장 로직을 모르고, 파싱된 데이터를 필요한 시점에 외부로 넘겨주는 역할만 수행합니다.
 
+### SRP
+
+<img width="300" height="400" alt="스크린샷 2025-09-16 오후 3 53 10" src="https://github.com/user-attachments/assets/80ec10af-69aa-4518-a334-aeef3f49492e" />
+
 ## 결과
 
 ### 메모리 관점
@@ -115,6 +119,7 @@ public class CsvParser{
 메모리 사용량이 대폭 감소하고 안정화되었습니다. 
 
 대용량 파일 처리 시에도 JVM 힙이 500MB를 초과하지 않고 예측 가능한 범위 내에서 메모리가 사용됨을 확인했습니다.
+
 
 ### 성능 관점
 
