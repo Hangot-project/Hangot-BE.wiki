@@ -125,6 +125,6 @@ public class CsvParser{
 2025-07-31 12:37:48.798  INFO 8215 --- [ntContainer#0-1] c.h.f.i.DataIngestionConsumer            : 메세지 수령: : {"datasetId":"20506","resourceUrl":"https://www.data.go.kr/cmm/cmm/fileDownload.do?atchFileId=FILE_000000003198942&fileDetailSn=1&dataNm=%ED%95%9C%EA%B5%AD%EC%8A%B9%EA%B0%95%EA%B8%B0%EC%95%88%EC%A0%84%EA%B3%B5%EB%8B%A8_%EC%8A%B9%EA%B0%95%EA%B8%B0+%EA%B2%80%EC%82%AC+%EA%B2%B0%EA%B3%BC_20250630","sourceUrl":"https://www.data.go.kr/data/15112639/fileData.do","type":"CSV"}
 2025-07-31 12:38:15.348  INFO 8215 --- [ntContainer#0-1] c.h.f.i.DataIngestionConsumer            : 메세지 처리 완료: {"datasetId":"20506","resourceUrl":"https://www.data.go.kr/cmm/cmm/fileDownload.do?atchFileId=FILE_000000003198942&fileDetailSn=1&dataNm=%ED%95%9C%EA%B5%AD%EC%8A%B9%EA%B0%95%EA%B8%B0%EC%95%88%EC%A0%84%EA%B3%B5%EB%8B%A8_%EC%8A%B9%EA%B0%95%EA%B8%B0+%EA%B2%80%EC%82%AC+%EA%B2%B0%EA%B3%BC_20250630","sourceUrl":"https://www.data.go.kr/data/15112639/fileData.do","type":"CSV"}  
 ```
-현재 시스템은 매일 새벽 2시에 약 400개의 파일을 크롤링하여 처리하며, 모든 데이터가 동일하게 크지는 않지만, 이 기준(27초/건)으로 단순 계산 시 약 3시간이 소요될 수 있습니다. 
+현재 시스템은 매일 새벽 2시에 약 400개의 파일을 크롤링하여 처리하며, 모든 데이터가 동일하게 크지는 않지만 이 기준(27초/건)으로 한 건씩 처리하면 약 3시간이 소요될 수 있습니다. 
 
 그러나 이 부분은 메시지 큐의 동시처리 수를 조절하여 전체 처리 시간을 단축할 수 있고, 서비스 특성상 실시간성 보다 안정성이 우선이므로 수용 가능하다고 판단했습니다.
