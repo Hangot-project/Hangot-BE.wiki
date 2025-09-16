@@ -20,7 +20,7 @@ VisualVM을 통한 메모리 사용량 분석 및 힙 덤프 분석 결과, Stri
 
 **메모리 사용량**
 
-<img width="60%" alt="스크린샷 2025-07-31 오전 11 56 33" src="https://github.com/user-attachments/assets/2218a70e-4a2a-49f5-bad0-1aebce520d01" />
+<img width="40%" alt="스크린샷 2025-07-31 오전 11 56 33" src="https://github.com/user-attachments/assets/2218a70e-4a2a-49f5-bad0-1aebce520d01" />
 
 
 **힙 덤프**
@@ -59,16 +59,23 @@ public class CsvParser {
 
 ## 개선 방안
 
-OOM 문제 해결 및 메모리 최적화를 위해 청크(Chunk) 방식을 도입했습니다. 핵심 개선 목표는 다음과 같습니다.
+OOM 문제 해결 및 메모리 최적화를 위해 청크(Chunk) 방식을 도입했습니다. 
+> 10,000개의 행(row) 단위로 데이터를 나누어 DB에 저장
 
-- 10,000개의 행(row) 단위로 데이터를 나누어 DB에 저장
+### Parser 객체 구조 SRP 원칙 지키기
 
-- CsvParser는 이름 그대로 파싱을 담당하는 객체이므로, SRP에 의해 DB 저장 로직을 의존하지 않도록
+구현에 들어가기전 Parser에 대한 객체 구조를 보면 다음과 같았습니다.
 
-이러한 목표를 달성하기 위해 콜백(Callback) 패턴을 활용한 CsvParser를 구현했습니다.
-> Stream으로 배치 처리를 구현하려면 커스텀 Collector와 상태 관리가 필요하여, 구현이 간단한 콜백방식으로 처리했습니다.
+<img width="450px" alt="스크린샷 2025-09-16 오후 5 51 59" src="https://github.com/user-attachments/assets/93123cda-38d9-4531-9cf3-d57595fab003" />
 
-### 개선된 CsvParser (청크 방식)
+이전에는 Parser에서 parse 함수를 통해 파싱된 데이터를 모두 mongoManager에 넘겨서 삽입을 하면 되는 간단한 구조였는데, 청킹을 하게되면 Parser에서 청크 단위마다 mongoDB에 저장을 해야됩니다. 
+
+이러한 방식은 Parser에서 DB에 삽입하는 역할까지 수행하므로 "파싱 객체"의 역할을 넘어서는 문제가 있습니다.
+
+이를 해결하기 위해 위해 콜백(Callback) 패턴을 활용한 Parser를 구현했습니다.
+> Stream은 기본적으로 개별 요소단위로 진행되고 커스텀이 어려워 비교적 간단하고 직관적인 콜백방식으로 구현했습니다.
+
+### 개선된 Parser (청크 방식)
 
 ```java
 // 개선된 방식: Callback 기반 Chunk 처리로 메모리 사용량 제어
@@ -97,6 +104,7 @@ public class CsvParser{
     }
 }
 ```
+> CSVParser,ExcelParser 모두 전체적인 구조는 비슷하므로 CSVParser 기준으로만 작성했습니다.
 
 **주요 변경 사항**
 - parseWithCallback 메서드를 추가하여 Consumer 타입의 콜백 함수를 인자로 받습니다.
@@ -107,9 +115,6 @@ public class CsvParser{
 
 - 이를 통해 CsvParser는 DB 저장 로직을 모르고, 파싱된 데이터를 필요한 시점에 외부로 넘겨주는 역할만 수행합니다.
 
-### SRP
-
-<img width="300" height="400" alt="스크린샷 2025-09-16 오후 3 53 10" src="https://github.com/user-attachments/assets/80ec10af-69aa-4518-a334-aeef3f49492e" />
 
 ## 결과
 
